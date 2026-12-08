@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 const ALLOWED_SLOTS = [
   '09:00',
@@ -11,20 +15,50 @@ const ALLOWED_SLOTS = [
   '12:30',
 ];
 
-// Placeholder doctors for Part 1 UI; replaced by GET /api/v1/doctors in Part 2
-const INITIAL_DOCTORS = [
-  { _id: '1', name: 'Dr. Aarav Mehta', specialization: 'Cardiology', consultationFee: 500, isAvailable: true },
-  { _id: '2', name: 'Dr. Priya Nair', specialization: 'Dermatology', consultationFee: 400, isAvailable: true },
-  { _id: '3', name: 'Dr. Rohan Shah', specialization: 'Orthopedics', consultationFee: 600, isAvailable: false },
-];
-
 export default function BookAppointmentPage() {
-  const [doctors] = useState(INITIAL_DOCTORS);
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const [doctors, setDoctors] = useState([]);
+  const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [doctorId, setDoctorId] = useState('');
   const [date, setDate] = useState('');
   const [timeSlot, setTimeSlot] = useState(ALLOWED_SLOTS[0]);
   const [visitType, setVisitType] = useState('in-person');
-  const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [bookedNo, setBookedNo] = useState('');
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function fetchDoctors() {
+      setLoadingDoctors(true);
+      try {
+        const res = await fetch(`${API_URL}/api/v1/doctors`);
+        if (!res.ok) {
+          throw new Error('Failed to load doctors.');
+        }
+        const data = await res.json();
+        if (isMounted) {
+          setDoctors(Array.isArray(data) ? data : data.doctors || []);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(err.message || 'Unable to load doctors.');
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingDoctors(false);
+        }
+      }
+    }
+
+    fetchDoctors();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Derived during render (not stored in separate state)
   const selectedDoctor = doctors.find((d) => d._id === doctorId);
@@ -34,15 +68,40 @@ export default function BookAppointmentPage() {
       : selectedDoctor.consultationFee
     : 0;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedDoctor || !date) {
-      setMessage('Please select a doctor and date.');
-      return;
+    setError('');
+    setBookedNo('');
+    setSubmitting(true);
+
+    try {
+      const res = await fetch(`${API_URL}/api/v1/appointments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ doctorId, date, timeSlot, visitType }),
+      });
+
+      if (res.status === 401) {
+        logout();
+        navigate('/', { replace: true });
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || 'Booking failed.');
+      }
+
+      const appt = data.appointment || data;
+      setBookedNo(appt.appointmentNo);
+    } catch (err) {
+      setError(err.message || 'Unable to book appointment.');
+    } finally {
+      setSubmitting(false);
     }
-    setMessage(
-      `Ready to book with ${selectedDoctor.name} on ${date} at ${timeSlot} (${visitType}) for ₹${payableFee}. (API wired in Part 2)`
-    );
   };
 
   return (
@@ -50,74 +109,83 @@ export default function BookAppointmentPage() {
       <div className="form-card">
         <h1>Book Appointment</h1>
 
-        {message && <div className="alert-info">{message}</div>}
-
-        <form onSubmit={handleSubmit} className="form-stack">
-          <label>
-            Doctor
-            <select
-              value={doctorId}
-              onChange={(e) => setDoctorId(e.target.value)}
-              required
-            >
-              <option value="">-- Select a Doctor --</option>
-              {doctors.map((doc) => (
-                <option
-                  key={doc._id}
-                  value={doc._id}
-                  disabled={!doc.isAvailable}
-                >
-                  {doc.name} ({doc.specialization}) — ₹{doc.consultationFee}
-                  {!doc.isAvailable ? ' [Unavailable]' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Date
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-            />
-          </label>
-
-          <label>
-            Time Slot
-            <select
-              value={timeSlot}
-              onChange={(e) => setTimeSlot(e.target.value)}
-              required
-            >
-              {ALLOWED_SLOTS.map((slot) => (
-                <option key={slot} value={slot}>
-                  {slot}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Visit Type
-            <select
-              value={visitType}
-              onChange={(e) => setVisitType(e.target.value)}
-            >
-              <option value="in-person">In-Person</option>
-              <option value="video">Video (20% off)</option>
-            </select>
-          </label>
-
-          <div className="fee-banner">
-            Payable fee: ₹{selectedDoctor ? payableFee : '___'}
+        {error && <div className="alert-error">{error}</div>}
+        {bookedNo && (
+          <div className="alert-success">
+            Appointment booked! Confirmation No: <strong>{bookedNo}</strong>
           </div>
+        )}
 
-          <button type="submit" className="btn-primary">
-            Book Appointment
-          </button>
-        </form>
+        {loadingDoctors ? (
+          <p className="empty-state">Loading doctors...</p>
+        ) : (
+          <form onSubmit={handleSubmit} className="form-stack">
+            <label>
+              Doctor
+              <select
+                value={doctorId}
+                onChange={(e) => setDoctorId(e.target.value)}
+                required
+              >
+                <option value="">-- Select a Doctor --</option>
+                {doctors.map((doc) => (
+                  <option
+                    key={doc._id}
+                    value={doc._id}
+                    disabled={!doc.isAvailable}
+                  >
+                    {doc.name} ({doc.specialization}) — ₹{doc.consultationFee}
+                    {!doc.isAvailable ? ' [Unavailable]' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Date
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+              />
+            </label>
+
+            <label>
+              Time Slot
+              <select
+                value={timeSlot}
+                onChange={(e) => setTimeSlot(e.target.value)}
+                required
+              >
+                {ALLOWED_SLOTS.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {slot}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Visit Type
+              <select
+                value={visitType}
+                onChange={(e) => setVisitType(e.target.value)}
+              >
+                <option value="in-person">In-Person</option>
+                <option value="video">Video (20% off)</option>
+              </select>
+            </label>
+
+            <div className="fee-banner">
+              Payable fee: ₹{selectedDoctor ? payableFee : '___'}
+            </div>
+
+            <button type="submit" className="btn-primary" disabled={submitting}>
+              {submitting ? 'Booking...' : 'Book Appointment'}
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );
