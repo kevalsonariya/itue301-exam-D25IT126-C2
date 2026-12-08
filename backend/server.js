@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 
 const connectDB = require('./config/db');
+require('./listeners/reminderListener');
 const requestLogger = require('./middleware/requestLogger');
 const notFoundHandler = require('./middleware/notFoundHandler');
 const errorHandler = require('./middleware/errorHandler');

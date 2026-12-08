@@ -4,6 +4,7 @@ const authorize = require('../middleware/authorize');
 const validateAppointment = require('../middleware/validateAppointment');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
+const appointmentEvents = require('../events/appointmentEvents');
 
 const router = express.Router();
 
@@ -78,6 +79,14 @@ router.post(
         'doctorId',
         'name specialization'
       );
+
+      // Fire-and-forget asynchronous reminder without blocking 201 response
+      appointmentEvents.emit('appointment-booked', {
+        appointmentNo,
+        doctorName: doctor.name,
+        date: normalizedDate,
+        timeSlot,
+      });
 
       return res.status(201).json({
         success: true,
