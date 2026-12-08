@@ -1,8 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const mongoose = require('mongoose');
-const { users } = require('../data/store');
+const User = require('../models/User');
 
 const router = express.Router();
 
@@ -10,41 +9,30 @@ const router = express.Router();
 router.post('/register', async (req, res, next) => {
   try {
     const { name, email, password, phone } = req.body;
-    if (!name || !email || !password || !phone) {
+    if (!password) {
       return res.status(400).json({
         success: false,
-        message: 'name, email, password, and phone are required.',
-      });
-    }
-
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const existing = users.find((u) => u.email === normalizedEmail);
-    if (existing) {
-      return res.status(409).json({
-        success: false,
-        message: 'Email is already registered.',
+        message: 'Password is required.',
       });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const newUser = {
-      _id: new mongoose.Types.ObjectId().toString(),
-      name: String(name).trim(),
-      email: normalizedEmail,
+    const user = await User.create({
+      name,
+      email,
       password: hashedPassword,
-      phone: String(phone).trim(),
+      phone,
       role: 'patient', // Always ignore any role sent by client
-    };
-    users.push(newUser);
+    });
 
     return res.status(201).json({
       success: true,
       user: {
-        id: newUser._id,
-        name: newUser.name,
-        email: newUser.email,
-        phone: newUser.phone,
-        role: newUser.role,
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
       },
     });
   } catch (err) {
@@ -64,7 +52,9 @@ router.post('/login', async (req, res, next) => {
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
-    const user = users.find((u) => u.email === normalizedEmail);
+    const user = await User.findOne({ email: normalizedEmail }).select(
+      '+password'
+    );
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -81,7 +71,7 @@ router.post('/login', async (req, res, next) => {
     }
 
     const token = jwt.sign(
-      { id: user._id, role: user.role },
+      { id: user._id.toString(), role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: '1h' }
     );
