@@ -5,10 +5,10 @@ const User = require('../models/User');
 
 const router = express.Router();
 
-// POST /api/v1/auth/register (Public, role always 'patient')
+// POST /api/v1/auth/register (Public)
 router.post('/register', async (req, res, next) => {
   try {
-    const { name, email, password, phone } = req.body;
+    const { name, email, password, phone, role } = req.body;
     if (!password) {
       return res.status(400).json({
         success: false,
@@ -22,7 +22,7 @@ router.post('/register', async (req, res, next) => {
       email,
       password: hashedPassword,
       phone,
-      role: 'patient', // Always ignore any role sent by client
+      role: role || 'patient',
     });
 
     return res.status(201).json({

@@ -6,6 +6,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import MyAppointmentsPage from './pages/MyAppointmentsPage';
+import AdminPanel from './pages/AdminPanel';
 
 const DoctorPanel = React.lazy(() => import('./pages/DoctorPanel'));
 
@@ -20,7 +21,7 @@ export default function App() {
             <Route
               path="/book"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requiredRole="patient">
                   <BookAppointmentPage />
                 </ProtectedRoute>
               }
@@ -28,7 +29,7 @@ export default function App() {
             <Route
               path="/my-appointments"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requiredRole="patient">
                   <MyAppointmentsPage />
                 </ProtectedRoute>
               }
@@ -46,6 +47,14 @@ export default function App() {
                   >
                     <DoctorPanel />
                   </Suspense>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute requiredRole="admin">
+                  <AdminPanel />
                 </ProtectedRoute>
               }
             />

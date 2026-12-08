@@ -8,6 +8,7 @@ export default function LoginPage() {
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [role, setRole] = useState('patient');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -27,7 +28,7 @@ export default function LoginPage() {
         const res = await fetch(`${API_URL}/api/v1/auth/register`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, password, phone }),
+          body: JSON.stringify({ name, email, password, phone, role }),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -46,9 +47,11 @@ export default function LoginPage() {
         if (!res.ok) {
           throw new Error(data.message || 'Invalid email or password.');
         }
-        const role = data.user?.role || data.role;
-        login({ user: data.user, token: data.token, role });
-        navigate(role === 'doctor' ? '/doctor' : '/my-appointments');
+        const userRole = data.user?.role || data.role;
+        login({ user: data.user, token: data.token, role: userRole });
+        if (userRole === 'doctor') navigate('/doctor');
+        else if (userRole === 'admin') navigate('/admin');
+        else navigate('/my-appointments');
       }
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.');
@@ -60,10 +63,10 @@ export default function LoginPage() {
   return (
     <div className="page-container">
       <div className="form-card">
-        <h1>{isRegister ? 'Patient Registration' : 'MediSlot Login'}</h1>
+        <h1>{isRegister ? 'Create Account' : 'MediSlot Login'}</h1>
         <p className="subtitle">
           {isRegister
-            ? 'Create a patient account to book appointments.'
+            ? 'Register with your role to access MediSlot.'
             : 'Sign in to book and manage clinic appointments.'}
         </p>
 
@@ -94,6 +97,15 @@ export default function LoginPage() {
                   pattern="[0-9]{10}"
                   required
                 />
+              </label>
+
+              <label>
+                Role
+                <select value={role} onChange={(e) => setRole(e.target.value)}>
+                  <option value="patient">Patient</option>
+                  <option value="doctor">Doctor</option>
+                  <option value="admin">Admin</option>
+                </select>
               </label>
             </>
           )}
@@ -130,7 +142,7 @@ export default function LoginPage() {
         </form>
 
         <p style={{ marginTop: '1rem', fontSize: '0.9rem', textAlign: 'center' }}>
-          {isRegister ? 'Already have an account?' : 'New patient?'}{' '}
+          {isRegister ? 'Already have an account?' : 'New user?'}{' '}
           <button
             type="button"
             onClick={() => {

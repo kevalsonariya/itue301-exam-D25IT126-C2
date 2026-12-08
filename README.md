@@ -50,7 +50,7 @@ npm start
 | Build Configuration | Main JS Bundle (`dist/assets/index-*.js`) | Gzipped Size | Separate `DoctorPanel` Chunk |
 | :--- | :---: | :---: | :---: |
 | **Before Lazy Loading** | `265.82 kB` | `84.32 kB` | None (bundled in main JS) |
-| **After Lazy Loading (`React.lazy`)** | `271.68 kB` | `85.96 kB` | `0.39 kB` (`gzip: 0.26 kB`) |
+| **After Lazy Loading (`React.lazy`)** | `276.05 kB` | `86.70 kB` | `3.75 kB` (`gzip: 1.48 kB`) |
 
 *(Note: `DoctorPanel` is emitted as its own chunk `dist/assets/DoctorPanel-*.js` and only downloaded by the browser when navigating to `/doctor`.)*
 

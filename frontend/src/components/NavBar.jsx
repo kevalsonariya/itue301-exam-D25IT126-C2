@@ -24,15 +24,24 @@ export default function NavBar() {
           </Link>
         ) : (
           <>
-            <Link to="/book" className="nav-link">
-              Book Appointment
-            </Link>
-            <Link to="/my-appointments" className="nav-link">
-              My Appointments
-            </Link>
+            {role === 'patient' && (
+              <>
+                <Link to="/book" className="nav-link">
+                  Book Appointment
+                </Link>
+                <Link to="/my-appointments" className="nav-link">
+                  My Appointments
+                </Link>
+              </>
+            )}
             {role === 'doctor' && (
               <Link to="/doctor" className="nav-link">
                 Doctor Panel
+              </Link>
+            )}
+            {role === 'admin' && (
+              <Link to="/admin" className="nav-link">
+                Admin Panel
               </Link>
             )}
             <span className="nav-user">

@@ -55,6 +55,23 @@ async function seed() {
       console.log('Doctor login user already exists.');
     }
 
+    const existingAdminUser = await User.findOne({
+      email: 'admin@medislot.com',
+    });
+    if (!existingAdminUser) {
+      const hashedPassword = await bcrypt.hash('admin123', 10);
+      await User.create({
+        name: 'Clinic Admin',
+        email: 'admin@medislot.com',
+        password: hashedPassword,
+        phone: '9999999999',
+        role: 'admin',
+      });
+      console.log('Created admin login user: admin@medislot.com / admin123');
+    } else {
+      console.log('Admin login user already exists.');
+    }
+
     await mongoose.disconnect();
     process.exit(0);
   } catch (err) {
